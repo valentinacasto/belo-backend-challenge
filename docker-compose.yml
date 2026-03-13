@@ -1,0 +1,53 @@
+# Credentials here are used only when the volume is created for the first time.
+# If you get "password authentication failed for user 'user'", the volume was
+# created earlier with different settings. Run: docker compose down -v && docker compose up -d
+# (or: npm run db:reset) to remove the volume and start fresh.
+#
+# Quick start for reviewers: clone, then run:
+#   docker compose up -d
+# Run tests in container:
+#   docker compose run --rm test
+# API: http://localhost:3000  (login: julia@example.com / password123)
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: belo
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user -d belo"]
+      interval: 2s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: postgresql://user:password@db:5432/belo
+      PORT: "3000"
+      JWT_SECRET: dev-secret-change-in-production
+    depends_on:
+      db:
+        condition: service_healthy
+
+  test:
+    build: .
+    command: ["npm", "test"]
+    environment:
+      DATABASE_URL: postgresql://user:password@db:5432/belo
+      JWT_SECRET: dev-secret-change-in-production
+    depends_on:
+      db:
+        condition: service_healthy
+    profiles:
+      - test
+
+volumes:
+  postgres_data:
